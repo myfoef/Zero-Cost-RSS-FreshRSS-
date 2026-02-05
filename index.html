@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>零成本个人情报中心搭建指南 (Multipass + Docker + FreshRSS)</title>
+    <style>
+        :root {
+            --primary-color: #0066cc;
+            --bg-color: #f4f6f9;
+            --code-bg: #2d2d2d;
+            --code-text: #f8f8f2;
+            --accent-color: #e74c3c;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            padding: 40px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            text-align: center;
+            color: var(--primary-color);
+            border-bottom: 2px solid #eee;
+            padding-bottom: 20px;
+        }
+
+        h2 {
+            color: #2c3e50;
+            margin-top: 30px;
+            border-left: 5px solid var(--primary-color);
+            padding-left: 10px;
+        }
+
+        h3 {
+            color: #555;
+            margin-top: 20px;
+        }
+
+        .note {
+            background-color: #fff3cd;
+            border: 1px solid #ffeeba;
+            color: #856404;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 15px 0;
+        }
+
+        .link-box {
+            background-color: #e9ecef;
+            padding: 15px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+        }
+
+        .link-box a {
+            color: var(--primary-color);
+            text-decoration: none;
+            font-weight: bold;
+            margin-right: 15px;
+        }
+
+        .code-block {
+            position: relative;
+            background: var(--code-bg);
+            border-radius: 6px;
+            margin: 15px 0;
+            overflow: hidden;
+        }
+
+        pre {
+            margin: 0;
+            padding: 15px;
+            overflow-x: auto;
+            color: var(--code-text);
+            font-family: Consolas, Monaco, "Andale Mono", monospace;
+            font-size: 14px;
+        }
+
+        .copy-btn {
+            position: absolute;
+            top: 5px;
+            right: 10px;
+            background: rgba(255,255,255,0.1);
+            color: white;
+            border: 1px solid rgba(255,255,255,0.2);
+            padding: 5px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.3s;
+        }
+
+        .copy-btn:hover {
+            background: rgba(255,255,255,0.2);
+        }
+
+        .step-badge {
+            display: inline-block;
+            background: var(--primary-color);
+            color: white;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            text-align: center;
+            line-height: 24px;
+            margin-right: 10px;
+            font-size: 14px;
+        }
+
+        .uninstall-section {
+            margin-top: 50px;
+            border-top: 2px dashed #ccc;
+            padding-top: 20px;
+        }
+        
+        .uninstall-section h2 {
+            border-left-color: var(--accent-color);
+            color: var(--accent-color);
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>零成本个人情报中心实操手册</h1>
+    
+    <div class="link-box">
+        <strong>📚 必备工具下载：</strong><br>
+        <a href="https://canonical.com/multipass" target="_blank">📥 Multipass (虚拟机)</a>
+        <a href="https://freshrss.org/" target="_blank">🌐 FreshRSS 官网</a>
+        <a href="https://rsshub.netlify.app/zh/routes/social-media" target="_blank">📡 RSSHub 文档</a>
+    </div>
+
+    <div class="note">
+        <strong>⚠️ 准备工作：</strong> 请确保你的电脑开启了 CPU 虚拟化（BIOS中开启 VT-x/AMD-V）。以下所有 Windows 命令推荐在 <strong>PowerShell (管理员)</strong> 中执行。
+    </div>
+
+    <!-- Part 1 -->
+    <h2>第一阶段：安装与环境配置 (Windows 端)</h2>
+    
+    <h3>1. 修改 Multipass 数据存储位置 (防止 C 盘爆满)</h3>
+    <p>如果你的 D 盘还没有 MultipassData 文件夹，请从第 1 步开始；如果已经有了，直接跳到第 4 步。</p>
+    
+    <div class="code-block">
+        <button class="copy-btn" onclick="copyCode(this)">复制代码</button>
+<pre># 1. 停止服务
+Stop-Service Multipass
+
+# 2. 设置环境变量 (指向 D 盘)
+[Environment]::SetEnvironmentVariable("MULTIPASS_STORAGE", "D:\MultipassData", "Machine")
+
+# 3. 重启服务
+Start-Service Multipass</pre>
+    </div>
+
+    <h3>2. 创建并启动虚拟机</h3>
+    <div class="code-block">
+        <button class="copy-btn" onclick="copyCode(this)">复制代码</button>
+<pre># 创建名为 rss-server 的虚拟机 (1核 CPU, 1G 内存, 20G 动态硬盘)
+multipass launch lts --name rss-server --cpus 1 --memory 1G --disk 20G</pre>
+    </div>
+
+    <h3>3. 进入 Linux 系统</h3>
+    <div class="code-block">
+        <button class="copy-btn" onclick="copyCode(this)">复制代码</button>
+<pre>multipass shell rss-server</pre>
+    </div>
+
+    <!-- Part 2 -->
+    <h2>第二阶段：Docker 环境搭建 (Linux 端)</h2>
+    <p>以下命令在 <code>ubuntu@rss-server:~$</code> 终端内执行。</p>
+
+    <h3>1. 安装 Docker</h3>
+    <p>请根据你的网络情况二选一：</p>
+    
+    <strong>选项 A：国内网络 (推荐，使用阿里云镜像)</strong>
+    <div class="code-block">
+        <button class="copy-btn" onclick="copyCode(this)">复制代码</button>
+<pre>curl -fsSL https://get.docker.com | bash -s docker --mirror Aliyun</pre>
+    </div>
+
+    <strong>选项 B：国外网络/全局代理 (Tun模式)</strong>
+    <div class="code-block">
+        <button class="copy-btn" onclick="copyCode(this)">复制代码</button>
+<pre>curl -fsSL https://get.docker.com | sh</pre>
+    </div>
+
+    <h3>2. 配置权限 (免 Sudo)</h3>
+    <div class="code-block">
+        <button class="copy-btn" onclick="copyCode(this)">复制代码</button>
+<pre># 将当前用户加入 docker 组
+sudo usermod -aG docker $USER</pre>
+    </div>
+
+    <div class="note">
+        <strong>⚠️ 关键步骤：</strong> 执行完上面命令后，必须<strong>退出并重新进入</strong>才能生效！
+    </div>
+    <div class="code-block">
+        <button class="copy-btn" onclick="copyCode(this)">复制代码</button>
+<pre># 1. 退出虚拟机
+exit
+
+# 2. (在 Windows 终端) 重新进入
+multipass shell rss-server
+
+# 3. 验证安装 (应该能看到 Client 和 Server 版本)
+docker version</pre>
+    </div>
+
+    <!-- Part 3 -->
+    <h2>第三阶段：部署核心服务</h2>
+
+    <h3>1. 准备网络与数据目录</h3>
+    <div class="code-block">
+        <button class="copy-btn" onclick="copyCode(this)">复制代码</button>
+<pre># 创建专用网络
+docker network create rss-net
+
+# 创建数据文件夹 (包含扩展目录)
+mkdir -p ~/freshrss_data/extensions</pre>
+    </div>
+
+    <h3>2. 启动 FreshRSS 容器</h3>
+    <div class="code-block">
+        <button class="copy-btn" onclick="copyCode(this)">复制代码</button>
+<pre>docker run -d \
+  --name freshrss \
+  --network rss-net \
+  -e TZ=Asia/Shanghai \
+  -e CRON_MIN='*/20' \
+  -v ~/freshrss_data:/var/www/FreshRSS/data \
+  -v ~/freshrss_data/extensions:/var/www/FreshRSS/extensions \
+  -p 8080:80 \
+  --restart unless-stopped \
+  freshrss/freshrss</pre>
+    </div>
+
+    <h3>3. 修复权限 (防止扩展安装失败)</h3>
+    <div class="code-block">
+        <button class="copy-btn" onclick="copyCode(this)">复制代码</button>
+<pre># 修正所有权为 www-data (ID 33)
+sudo chown -R 33:33 ~/freshrss_data
+
+# 修正读写权限
+sudo chmod -R 755 ~/freshrss_data</pre>
+    </div>
+
+    <!-- Part 4 -->
+    <h2>第四阶段：内网穿透 (Cloudflare Tunnel)</h2>
+
+    <h3>1. 获取 Token 并运行</h3>
+    <p>请在 Cloudflare Zero Trust 面板创建 Tunnel，选择 Docker 环境，获取 Token。然后<strong>替换下方命令中的 Token 部分</strong>。</p>
+    <div class="code-block">
+        <button class="copy-btn" onclick="copyCode(this)">复制代码</button>
+<pre>docker run -d \
+  --name tunnel \
+  --network rss-net \
+  --restart unless-stopped \
+  cloudflare/cloudflared:latest tunnel --no-autoupdate run --token 你的Token粘贴在这里</pre>
+    </div>
+
+    <h3>2. 验证运行状态</h3>
+    <div class="code-block">
+        <button class="copy-btn" onclick="copyCode(this)">复制代码</button>
+<pre># 必须看到 tunnel 和 freshrss 两个容器都在运行 (Up)
+docker ps</pre>
+    </div>
+    
+    <div class="note">
+        <strong>配置提示：</strong> 在 Cloudflare 网页端配置 Public Hostname 时，Service URL 请填写 <code>http://freshrss:80</code>
+    </div>
+
+    <!-- Part 5 -->
+    <h2>第五阶段：进阶玩法 (RSSHub 与 扩展)</h2>
+
+    <h3>1. 搭建自建 RSSHub (解决 B 站等反爬限制)</h3>
+    <div class="code-block">
+        <button class="copy-btn" onclick="copyCode(this)">复制代码</button>
+<pre>docker run -d \
+  --name rsshub \
+  --network rss-net \
+  --restart unless-stopped \
+  -e CACHE_TYPE=memory \
+  -p 1200:1200 \
+  diygod/rsshub:latest</pre>
+    </div>
+    <p><strong>使用方法：</strong> 在 FreshRSS 添加订阅时，将 <code>https://rsshub.app/...</code> 替换为 <code>http://rsshub:1200/...</code></p>
+
+    <h3>2. 安装 FreshRSS 扩展</h3>
+    <p>以安装 YouTube 播放扩展或自动刷新扩展为例：</p>
+    
+    <div class="code-block">
+        <button class="copy-btn" onclick="copyCode(this)">复制代码</button>
+<pre># 1. 停止容器
+docker stop freshrss
+
+# 2. 进入扩展目录
+cd ~/freshrss_data/extensions
+
+# --- 情况 A: 简单仓库 (直接克隆) ---
+# 例如：sudo git clone https://github.com/作者/扩展名.git
+
+# --- 情况 B: 复杂仓库 (多层目录) ---
+# 1. 先克隆到临时文件夹
+sudo git clone https://github.com/Eisa01/FreshRSS---Auto-Refresh-Extension.git temp_all
+# 2. 移动核心文件出来
+sudo mv temp_all/xExtension-* .
+# 3. 删除临时文件
+sudo rm -rf temp_all
+
+# 3. 再次修复权限 (每次装完插件都要做！)
+cd ~
+sudo chown -R 33:33 ~/freshrss_data
+sudo chmod -R 755 ~/freshrss_data
+
+# 4. 重启容器
+docker restart freshrss</pre>
+    </div>
+
+    <!-- Uninstall -->
+    <div class="uninstall-section">
+        <h2>🗑️ 彻底卸载与清除 (跑路指南)</h2>
+        <p>如果你想彻底删除所有数据，还原电脑，请按顺序执行以下步骤：</p>
+
+        <h3>1. 清理虚拟机与数据 (Windows 终端执行)</h3>
+        <div class="code-block">
+            <button class="copy-btn" onclick="copyCode(this)">复制代码</button>
+<pre># 1. 删除虚拟机实例
+multipass delete rss-server
+
+# 2. 彻底清除数据 (释放磁盘空间)
+multipass purge</pre>
+        </div>
+
+        <h3>2. 卸载 Multipass 软件</h3>
+        <p>进入 Windows <strong>“设置” -> “应用” -> “安装的应用”</strong>，找到 Multipass 并卸载。</p>
+
+        <h3>3. 清理残留文件与环境变量</h3>
+        <div class="code-block">
+            <button class="copy-btn" onclick="copyCode(this)">复制代码</button>
+<pre># 1. 停止服务 (如果还在运行)
+Stop-Service Multipass
+
+# 2. 删除数据文件夹 (D盘数据)
+Remove-Item -Path "D:\MultipassData" -Recurse -Force
+
+# 3. 清除环境变量
+[Environment]::SetEnvironmentVariable("MULTIPASS_STORAGE", $null, "Machine")</pre>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    function copyCode(btn) {
+        const pre = btn.nextElementSibling;
+        const text = pre.textContent;
+        
+        navigator.clipboard.writeText(text).then(() => {
+            const originalText = btn.textContent;
+            btn.textContent = '已复制!';
+            btn.style.background = '#27ae60';
+            
+            setTimeout(() => {
+                btn.textContent = originalText;
+                btn.style.background = 'rgba(255,255,255,0.1)';
+            }, 2000);
+        }).catch(err => {
+            console.error('复制失败:', err);
+            btn.textContent = '失败';
+        });
+    }
+</script>
+
+</body>
+</html>
